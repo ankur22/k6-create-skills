@@ -88,6 +88,10 @@ the TTY wrapper isn't working. Fall back to **web docs** under
 `https://grafana.com/docs/k6/latest/` — fetch pages with whatever web-fetch
 capability your agent has (a built-in fetch tool, or `curl` in a shell).
 
+If `k6 x docs` fails outright (command not found, provisioning or 404 errors),
+read `SETUP.md` — it covers auto-provisioning on k6 v1.7.0+ and the manual
+xk6 build for older versions.
+
 Then look up what you need:
 
 ```bash
@@ -104,10 +108,10 @@ Common CLI paths and the 2-call strategy are in `docs-guidance.md`.
 
 ## Step 4: Save
 
-Line 1 of every script must be a generated-by comment. Get the timestamp and write the file in two parallel calls:
+Line 1 of every script must be a generated-by comment. Get the current UTC timestamp first (the file content depends on it, so this can't be parallelized with the write):
 
 ```bash
-node -e "console.log(new Date().toISOString())"
+date -u +%Y-%m-%dT%H:%M:%SZ
 ```
 
 Then include it as line 1:
@@ -117,18 +121,24 @@ Then include it as line 1:
 
 Save to `k6/scripts/<descriptive-name>.js`. Use lowercase kebab-case filenames. If your file-write capability doesn't create parent directories automatically, `mkdir -p k6/scripts` first.
 
+**The script file on disk is the deliverable** — always write it. Never end the task with the script shown only in chat: Steps 5–7 (validate, review, present) all require the file to exist at `k6/scripts/<name>.js`. If a write fails, retry it before continuing.
+
 ---
 
 ## Step 5: Validate
 
+Match top-down — the first matching row wins:
+
 | Script type | Command |
 |------------|---------|
 | Imports `k6/browser` | `k6 run k6/scripts/<name>.js` |
-| Has named `executor:` blocks | `k6 run k6/scripts/<name>.js` |
-| Has `ramping-vus` or `*-arrival-rate` only | `k6 inspect k6/scripts/<name>.js` |
+| Any `ramping-vus` or `*-arrival-rate` scenario | `k6 inspect k6/scripts/<name>.js` — a full run would execute the entire load profile against the target |
+| Other named `executor:` blocks (short scenarios) | `k6 run k6/scripts/<name>.js` |
 | Everything else (HTTP, WS, gRPC) | `k6 run --vus 1 --iterations 1 k6/scripts/<name>.js` |
 
-If validation fails: read stderr, fix the root cause, retry up to **3 attempts**. After 3 failures, present the error and ask the user how to proceed.
+**What counts as passing:** for functional and browser scripts, validation passes only when the exit code is 0 *and* the summary shows no failed checks or `expect()` errors — a script that completes with failing assertions is not validated. k6's error output names the exact locator or assertion that failed (and what it waited for); use it to fix the selector or logic. For load tests, exit code 0 is a pass, and a pure threshold breach under load (exit code 99) is acceptable.
+
+If validation fails: read stderr, fix the root cause, retry up to **3 attempts**. After 3 failures, present the error and ask the user how to proceed (or, when running unattended, deliver the best attempt and clearly report the unresolved error).
 
 ---
 
