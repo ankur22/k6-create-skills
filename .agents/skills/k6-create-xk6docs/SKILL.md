@@ -51,6 +51,7 @@ Use the loaded example as the starting point. Adapt it to the user's exact requi
 - Add or remove scenario steps
 - Rename functions and variables to match the domain
 - Every expression must be complete and runnable — no `{ ... }`, `// TODO`, or stubs
+- **Match the request — don't over-build.** Implement exactly what was asked. Don't add custom request tags, extra `sleep()` calls, additional endpoints, or `options` the user didn't request. Unrequested complexity lowers quality and reduces adherence to the spec.
 
 For multi-scenario scripts (browser + HTTP, cloud): use named `scenarios` with `exec` pointing to separate exported functions.
 
@@ -87,6 +88,10 @@ the TTY wrapper isn't working. Fall back to **web docs** under
 `https://grafana.com/docs/k6/latest/` — fetch pages with whatever web-fetch
 capability your agent has (a built-in fetch tool, or `curl` in a shell).
 
+If `k6 x docs` fails outright (command not found, provisioning or 404 errors),
+read `SETUP.md` — it covers auto-provisioning on k6 v1.7.0+ and the manual
+xk6 build for older versions.
+
 Then look up what you need:
 
 ```bash
@@ -103,10 +108,10 @@ Common CLI paths and the 2-call strategy are in `docs-guidance.md`.
 
 ## Step 4: Save
 
-Line 1 of every script must be a generated-by comment. Get the timestamp and write the file in two parallel calls:
+Line 1 of every script must be a generated-by comment. Get the current UTC timestamp first (the file content depends on it, so this can't be parallelized with the write):
 
 ```bash
-node -e "console.log(new Date().toISOString())"
+date -u +%Y-%m-%dT%H:%M:%SZ
 ```
 
 Then include it as line 1:
@@ -116,18 +121,24 @@ Then include it as line 1:
 
 Save to `k6/scripts/<descriptive-name>.js`. Use lowercase kebab-case filenames. If your file-write capability doesn't create parent directories automatically, `mkdir -p k6/scripts` first.
 
+**The script file on disk is the deliverable** — always write it. Never end the task with the script shown only in chat: Steps 5–7 (validate, review, present) all require the file to exist at `k6/scripts/<name>.js`. If a write fails, retry it before continuing.
+
 ---
 
 ## Step 5: Validate
 
+Match top-down — the first matching row wins:
+
 | Script type | Command |
 |------------|---------|
 | Imports `k6/browser` | `k6 run k6/scripts/<name>.js` |
-| Has named `executor:` blocks | `k6 run k6/scripts/<name>.js` |
-| Has `ramping-vus` or `*-arrival-rate` only | `k6 inspect k6/scripts/<name>.js` |
+| Any `ramping-vus` or `*-arrival-rate` scenario | `k6 inspect k6/scripts/<name>.js` — a full run would execute the entire load profile against the target |
+| Other named `executor:` blocks (short scenarios) | `k6 run k6/scripts/<name>.js` |
 | Everything else (HTTP, WS, gRPC) | `k6 run --vus 1 --iterations 1 k6/scripts/<name>.js` |
 
-If validation fails: read stderr, fix the root cause, retry up to **3 attempts**. After 3 failures, present the error and ask the user how to proceed.
+**What counts as passing:** for functional and browser scripts, validation passes only when the exit code is 0 *and* the summary shows no failed checks or `expect()` errors — a script that completes with failing assertions is not validated. k6's error output names the exact locator or assertion that failed (and what it waited for); use it to fix the selector or logic. For load tests, exit code 0 is a pass, and a pure threshold breach under load (exit code 99) is acceptable.
+
+If validation fails: read stderr, fix the root cause, retry up to **3 attempts**. After 3 failures, present the error and ask the user how to proceed (or, when running unattended, deliver the best attempt and clearly report the unresolved error).
 
 ---
 
@@ -139,12 +150,13 @@ Review the script against the rules below. The checklist is authoritative — on
 
 - **`export const options` with realistic VUs/duration.** Default VUs/durations make the test meaningful out of the box.
 - **Define `thresholds` for every load test.** Without thresholds the run can't fail in CI even when performance regresses, which defeats the point of running a load test. At minimum include `http_req_duration` and `http_req_failed` (or the protocol equivalent). Pure functional tests — single-iteration `expect()`-only scripts — can skip this.
-- **Include `sleep()` in every load test.** `sleep()` represents user think time; without it, VUs hammer endpoints faster than any real user would, inflating throughput and crowding out the system under test. This applies to HTTP, WebSocket, gRPC, crypto, extension scripts, and all executor types. Browser scripts use `page.waitForTimeout()` instead, and single-iteration functional tests can skip it.
+- **Include `sleep()` in every load test.** `sleep()` represents user think time; without it, VUs hammer endpoints faster than any real user would, inflating throughput and crowding out the system under test. This applies to HTTP, WebSocket, gRPC, crypto, extension scripts, and all executor types. Browser scripts use `page.waitForTimeout()` instead, and single-iteration functional tests can skip it. In event-driven WebSocket scripts, put the `sleep()` inside the `close` handler (see `examples/websocket.js`) — sleeping in the main function body blocks the event loop before any messages arrive.
 - **Assert every response.** **Browser scripts**: use `expect()` from k6-testing — it auto-retries against locators and replaces `waitFor()` + `isVisible()` + `check()` chains. If you need metric-tracked `check()` inside an async browser function, import from `https://jslib.k6.io/k6-utils/1.5.0/index.js` — the standard `check` from `k6` does NOT work in async contexts. **HTTP/gRPC/WS scripts**: use `check()` for metric-tracked assertions, or `expect()` for functional tests. Silent failures are worse than loud ones.
 - **Browser scripts:** wrap interactions in `try/finally` with `page.close()` in `finally`, so pages clean up even when assertions throw.
-- **gRPC scripts:** call `client.close()` after each iteration to release the connection.
+- **gRPC scripts:** wrap the iteration's calls in `try/finally` and call `client.close()` in the `finally` block, so the connection is released even when a check throws mid-iteration.
+- **WebSocket scripts:** wrap `JSON.parse` of incoming messages in `try/catch` — servers can send non-JSON frames, and one bad frame shouldn't kill the VU.
 - **No `let`/`var` at top level** — use `const`, since module-scope state is shared across VUs and mutability there is almost always a bug.
-- **No deprecated imports** — `k6/ws` is replaced by `k6/experimental/websockets`.
+- **No deprecated imports** — use `k6/websockets` for WebSockets; both `k6/ws` and `k6/experimental/websockets` are deprecated.
 
 ### Browser scripts — recommended practices
 
