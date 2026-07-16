@@ -51,6 +51,7 @@ Use the loaded example as the starting point. Adapt it to the user's exact requi
 - Add or remove scenario steps
 - Rename functions and variables to match the domain
 - Every expression must be complete and runnable — no `{ ... }`, `// TODO`, or stubs
+- **Match the request — don't over-build.** Implement exactly what was asked. Don't add custom request tags, extra `sleep()` calls, additional endpoints, or `options` the user didn't request. Unrequested complexity lowers quality and reduces adherence to the spec.
 
 For multi-scenario scripts (browser + HTTP, cloud): use named `scenarios` with `exec` pointing to separate exported functions.
 
