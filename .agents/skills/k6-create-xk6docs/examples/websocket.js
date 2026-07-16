@@ -11,7 +11,7 @@
  * k6 event loop automatically.
  */
 import { WebSocket } from 'k6/websockets';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 
 const WS_URL = 'wss://quickpizza.grafana.com/ws';
 
@@ -65,5 +65,9 @@ export default function () {
       'ws opened':   () => opened,
       'msg received': () => receivedMsg !== null,
     });
+    // Think time between iterations. It must live here in the close handler:
+    // sleep() in the main function body would block the event loop before any
+    // WebSocket events could fire.
+    sleep(1);
   });
 }
