@@ -58,7 +58,7 @@ export default function () {
   const res = http.get(`${BASE_URL}/api/quotes`);
   check(res, {
     'status 200':  (r) => r.status === 200,
-    'has quotes':  (r) => r.json('quotes') !== null,
+    'has quotes':  (r) => r.json('quotes') != null, // loose != also catches undefined
   });
   sleep(1);
 }
