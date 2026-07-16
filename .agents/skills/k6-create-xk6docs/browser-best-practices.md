@@ -88,17 +88,37 @@ Available retrying matchers:
 - `toHaveAttribute(name, value)`, `toHaveValue(value)`
 - `toHaveTitle(titleOrRegex)` (on page objects)
 
-Use `expect()` for browser correctness assertions. If you need metric-tracked `check()` in an async browser context (e.g. hybrid protocol + browser scripts), import the async-compatible version from k6-utils — the standard `check` from `k6` does not work in async functions:
+Use `expect()` for browser correctness assertions. When you need a metric-tracked `check()` in a browser script, the standard `import { check } from 'k6'` works fine inside async functions **as long as the predicate is synchronous** — `await` the value first, then check it:
 
 ```javascript
-// ✅ async-compatible check — works inside async browser functions
-import { check } from 'https://jslib.k6.io/k6-utils/1.5.0/index.js';
+import { check } from 'k6';
 
-// ❌ standard check — does NOT work in async contexts
-// import { check } from 'k6';
+// ✅ standard check on an already-awaited value — works in async functions
+const title = await page.title();
+check(title, { 'has title': (t) => t.length > 0 });
+
+// ❌ standard check does NOT await async predicates — a returned Promise is
+// always truthy, so the check silently "passes":
+// check(page, { 'title ok': async (p) => (await p.title()).length > 0 });
 ```
 
-Prefer `expect()` for assertions. Use async `check()` from k6-utils only when you specifically need k6 metric tracking (e.g. `checks` rate threshold) on a value obtained inside an async browser function.
+Prefer `expect()` for assertions. Only reach for the k6-utils wrapper (`import { check } from 'https://jslib.k6.io/k6-utils/1.5.0/index.js'`) when the predicate itself must `await` something — otherwise use the standard import, which avoids an unnecessary CDN dependency.
+
+## UI text — verbatim when the user quotes it, forgiving regex when inferring
+
+When the user's prompt quotes exact UI text (e.g. *make sure you see "Rated!"*), use that string **verbatim** in locators and assertions — the user has verified it, and the literal string documents intent precisely.
+
+Exact button/link copy you're *inferring* from a loose description is easy to get wrong ("Love it" vs "Love it!", casing, trailing punctuation). When you haven't confirmed the exact string on the live page, match with a case-insensitive regex instead of a string literal:
+
+```javascript
+// ✅ resilient — survives punctuation and casing differences
+await page.getByRole('button', { name: /love it/i }).click();
+
+// ❌ brittle — times out if the real label is "Love it!"
+await page.getByRole('button', { name: 'Love it' }).click();
+```
+
+When a validation run fails on a locator, k6's error output names the exact locator it timed out waiting for — read it, fix the selector, and re-validate. A functional test whose validation run still has failing assertions is not done: the deliverable is a script that passes.
 
 ## Other rules
 
