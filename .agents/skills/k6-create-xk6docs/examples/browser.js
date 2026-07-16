@@ -8,6 +8,9 @@
  *
  * ELEMENT SELECTION — use getBy* APIs as the first choice:
  *   page.getByRole('button', { name: 'Submit' })  ← preferred for interactive elements
+ *   page.getByRole('button', { name: /submit/i }) ← regex when inferring UI copy you haven't
+ *                                                    verified (punctuation/casing won't break it);
+ *                                                    text the user quotes verbatim stays literal
  *   page.getByLabel('Username')                    ← preferred for labelled inputs
  *   page.getByText('Rated!')                       ← preferred for text content
  *   page.getByTestId('pizza-btn')                  ← preferred when data-testid exists
@@ -21,9 +24,10 @@
  *   Retrying matchers: toBeVisible, toBeHidden, toBeEnabled, toBeChecked,
  *     toHaveText, toContainText, toHaveAttribute, toHaveValue, toHaveTitle
  *
- *   If you need metric-tracked check() in an async browser function, import
- *   the async-compatible version: import { check } from 'https://jslib.k6.io/k6-utils/1.5.0/index.js'
- *   The standard check from 'k6' does NOT work in async contexts.
+ *   For a metric-tracked check(), the standard import { check } from 'k6'
+ *   works inside async functions — await the value first, then check it with
+ *   a sync predicate. Only use the k6-utils jslib check when the predicate
+ *   itself must await something.
  *
  * LOCATOR ACTIONABILITY — locators have built-in waits:
  *   - Do NOT call waitFor() before interacting (click, fill, etc.)
