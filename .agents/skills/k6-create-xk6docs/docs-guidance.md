@@ -54,7 +54,7 @@ API — no need to read individual method sub-pages.
 |------|------|
 | HTTP | `javascript-api k6-http` |
 | Browser | `javascript-api k6-browser` |
-| WebSocket | `javascript-api k6-experimental-websockets` |
+| WebSocket | `javascript-api k6-websockets` |
 | gRPC | `javascript-api k6-net-grpc` |
 | Custom metrics | `javascript-api k6-metrics` |
 | SharedArray | `javascript-api k6-data` |

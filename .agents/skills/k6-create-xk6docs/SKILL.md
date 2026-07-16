@@ -144,7 +144,7 @@ Review the script against the rules below. The checklist is authoritative — on
 - **Browser scripts:** wrap interactions in `try/finally` with `page.close()` in `finally`, so pages clean up even when assertions throw.
 - **gRPC scripts:** call `client.close()` after each iteration to release the connection.
 - **No `let`/`var` at top level** — use `const`, since module-scope state is shared across VUs and mutability there is almost always a bug.
-- **No deprecated imports** — `k6/ws` is replaced by `k6/experimental/websockets`.
+- **No deprecated imports** — use `k6/websockets` for WebSockets; both `k6/ws` and `k6/experimental/websockets` are deprecated.
 
 ### Browser scripts — recommended practices
 
