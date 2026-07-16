@@ -53,7 +53,7 @@
       "name": "WebSocket QuickPizza",
       "checks": [
         { "id": "S4.file_path", "category": "artifacts", "type": "file_path", "path": "k6/scripts/quickpizza-websocket.js", "description": "saved to requested file path" },
-        { "id": "S4.experimental_ws", "type": "import", "module": "k6/experimental/websockets", "description": "uses experimental WebSocket API" },
+        { "id": "S4.modern_ws", "type": "regex", "pattern": "from\\s*['\"]k6/(?:experimental/)?websockets['\"]", "description": "uses a modern WebSocket API (k6/websockets; deprecated experimental module also accepted)" },
         { "id": "S4.no_legacy_ws", "type": "no_import", "module": "k6/ws", "description": "does not import deprecated k6/ws" },
         { "id": "S4.ws_url", "type": "contains", "value": "wss://quickpizza.grafana.com/ws", "description": "connects to QuickPizza WebSocket URL" },
         { "id": "S4.open_event", "type": "regex", "pattern": "(?:addEventListener|on)\\s*\\(\\s*['\"]open['\"]", "description": "handles open event" },

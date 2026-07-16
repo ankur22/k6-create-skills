@@ -276,7 +276,7 @@ def _score_existing_file(
 
     is_browser = _has_import(code, "k6/browser")
     is_grpc = _has_import(code, "k6/net/grpc")
-    is_websocket = _has_import(code, "k6/experimental/websockets")
+    is_websocket = _has_import(code, "k6/experimental/websockets") or _has_import(code, "k6/websockets")
     is_functional = "jslib.k6.io/k6-testing" in code
     is_async = bool(re.search(r"export\s+(?:default\s+)?async\s+function", code))
 
