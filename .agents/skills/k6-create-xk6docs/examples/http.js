@@ -3,9 +3,11 @@
  * k6 HTTP example — load test + authenticated flow
  *
  * Covers: http.get/post/batch, check(), sleep(), thresholds,
- *         auth token flow, JSON body, custom tags, SharedArray
+ *         auth token flow, JSON body, SharedArray
  *
  * Adapt BASE_URL, endpoints, and credentials to your target.
+ * Keep it lean: add per-request tags ({ tags: { endpoint: 'x' } }) or extra
+ * sleep() calls only when the user asks for them.
  */
 import http from 'k6/http';
 import { check, sleep, fail } from 'k6';
@@ -31,15 +33,11 @@ export const options = {
 
 export default function () {
   // ── Simple GET ────────────────────────────────────────────────────────────
-  const quotesRes = http.get(`${BASE_URL}/api/quotes`, {
-    tags: { endpoint: 'quotes' },
-  });
+  const quotesRes = http.get(`${BASE_URL}/api/quotes`);
   check(quotesRes, {
     'quotes status 200': (r) => r.status === 200,
     'quotes has body':   (r) => r.body.length > 0,
   });
-
-  sleep(1);
 
   // ── Authenticated flow ────────────────────────────────────────────────────
   // Step 1: register a unique user
@@ -77,7 +75,6 @@ export default function () {
   // Send an explicit empty JSON object — the API rejects a literal null body.
   const pizzaRes = http.post(`${BASE_URL}/api/pizza`, JSON.stringify({}), {
     headers: authHeaders,
-    tags: { endpoint: 'pizza' },
   });
   const pizzaOk = check(pizzaRes, {
     'pizza 200':  (r) => r.status === 200,
