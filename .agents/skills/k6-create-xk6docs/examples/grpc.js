@@ -2,7 +2,7 @@
 /**
  * k6 gRPC example — k6/net/grpc
  *
- * Covers: Client, load(), connect(), invoke(), StatusOK, close(),
+ * Covers: Client, load(), connect(), invoke(), StatusOK, close() in finally,
  *         plaintext and TLS connections, thresholds, check()
  *
  * IMPORTANT: client.load() paths are resolved relative to the SCRIPT FILE
@@ -37,25 +37,29 @@ export default function () {
   client.connect(GRPC_ADDR, { plaintext: true });
   // TLS: client.connect(GRPC_ADDR);
 
-  // ── Unary call: Status check ──────────────────────────────────────────────
-  const statusRes = client.invoke('quickpizza.GRPC/Status', {});
-  check(statusRes, {
-    'status ok':    (r) => r && r.status === StatusOK,
-    'service ready': (r) => r && r.message && r.message.ready === true,
-  });
+  try {
+    // ── Unary call: Status check ────────────────────────────────────────────
+    const statusRes = client.invoke('quickpizza.GRPC/Status', {});
+    check(statusRes, {
+      'status ok':    (r) => r && r.status === StatusOK,
+      'service ready': (r) => r && r.message && r.message.ready === true,
+    });
 
-  // ── Unary call: RatePizza ─────────────────────────────────────────────────
-  const ratingRes = client.invoke('quickpizza.GRPC/RatePizza', {
-    ingredients: ['Pepperoni', 'Mozzarella'],
-    dough: 'Traditional',
-  });
-  check(ratingRes, {
-    'rating ok':      (r) => r && r.status === StatusOK,
-    'stars in range': (r) => r && r.message &&
-                             r.message.starsRating >= 1 &&
-                             r.message.starsRating <= 5,
-  });
+    // ── Unary call: RatePizza ───────────────────────────────────────────────
+    const ratingRes = client.invoke('quickpizza.GRPC/RatePizza', {
+      ingredients: ['Pepperoni', 'Mozzarella'],
+      dough: 'Traditional',
+    });
+    check(ratingRes, {
+      'rating ok':      (r) => r && r.status === StatusOK,
+      'stars in range': (r) => r && r.message &&
+                               r.message.starsRating >= 1 &&
+                               r.message.starsRating <= 5,
+    });
+  } finally {
+    // Release the connection even if invoke() or a check throws mid-iteration.
+    client.close();
+  }
 
-  client.close();
   sleep(1);
 }
